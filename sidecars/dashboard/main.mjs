@@ -315,10 +315,14 @@ function parseDurationSec(str) {
   if (secMatch) return Number(secMatch[1]) || 0;
   const msMatch = s.match(/^([\d.]+)ms$/);
   if (msMatch) return (Number(msMatch[1]) || 0) / 1000;
+  const hmsMatch = s.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?$/);
+  if (hmsMatch && (hmsMatch[1] || hmsMatch[2] || hmsMatch[3])) {
+    return (Number(hmsMatch[1]) || 0) * 3600 + (Number(hmsMatch[2]) || 0) * 60 + (Number(hmsMatch[3]) || 0);
+  }
   return 0;
 }
 
-async function fetchGeneratorMetadata(convId, cacheKey) {
+async function fetchGeneratorMetadata(convId, cacheKey, { expectedLastStep, mtimeMs } = {}) {
   const cached = genMetaCache.get(convId);
   if (cached && cached.v === META_CACHE_VERSION && cached.key === cacheKey) {
     return cached;
@@ -329,7 +333,7 @@ async function fetchGeneratorMetadata(convId, cacheKey) {
   if (!lsAddr || !csrf) return null;
 
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 1500);
+  const timer = setTimeout(() => ctrl.abort(), 3500);
   if (typeof timer.unref === 'function') timer.unref();
 
   try {
@@ -379,9 +383,17 @@ async function fetchGeneratorMetadata(convId, cacheKey) {
       }
     }
 
+    const isFresh = Number.isFinite(mtimeMs) && (Date.now() - mtimeMs < 10_000);
+    const missingLatestTiming =
+      expectedLastStep !== undefined &&
+      !stepTimings[String(Number(expectedLastStep))] &&
+      isFresh;
+
     const entry = { v: META_CACHE_VERSION, key: cacheKey, stepModels, stepTimings, maxContextTokens };
-    genMetaCache.set(convId, entry);
-    diskCacheDirty = true;
+    if (!missingLatestTiming) {
+      genMetaCache.set(convId, entry);
+      diskCacheDirty = true;
+    }
     return entry;
   } catch {
     return null;
@@ -395,11 +407,11 @@ async function enrichTranscripts(transcripts) {
     return;
   }
   const queue = transcripts.filter((tr) => {
-    if (tr.hasExplicitStepModels || tr.path.includes(`${sep}antigravity-cli${sep}`)) {
+    if (tr.path.includes(`${sep}antigravity-cli${sep}`)) {
       return false;
     }
     const cached = genMetaCache.get(tr.convId);
-    return !cached || cached.key !== tr.key;
+    return !cached || cached.v !== META_CACHE_VERSION || cached.key !== tr.key;
   });
   if (!queue.length) return;
 
@@ -501,9 +513,14 @@ export async function computeStats({
       };
     }
 
-    const meta = target.hasExplicitStepModels
+    const isCliConv = target.path.includes(`${sep}antigravity-cli${sep}`);
+    const lastRawStep = target.steps[target.steps.length - 1]?.step;
+    const meta = isCliConv
       ? null
-      : await fetchGeneratorMetadata(target.convId, target.key);
+      : await fetchGeneratorMetadata(target.convId, target.key, {
+          expectedLastStep: lastRawStep,
+          mtimeMs: target.mtimeMs,
+        });
     saveDiskMetaCache();
 
     let totalInput = 0;
