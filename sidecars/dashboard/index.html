@@ -661,8 +661,8 @@
           <span class="collapse-left">
             <span id="steps-title" class="card-label">每步消耗明细 (共 0 步)</span>
             <span class="legend">
-              <span class="legend-item"><span class="dot dot-in"></span>输入</span>
               <span class="legend-item"><span class="dot dot-cache"></span>缓存</span>
+              <span class="legend-item"><span class="dot dot-in"></span>输入</span>
               <span class="legend-item"><span class="dot dot-out"></span>输出</span>
             </span>
           </span>
@@ -844,11 +844,11 @@
               <div class="step-idx" title="轨迹步骤 #${esc(s.step)}">#${seqNum}</div>
               <div class="step-bar-wrap">
                 <div class="step-mini-track">
-                  <div class="seg-in" style="width:${inPct}%"></div>
                   <div class="seg-cache" style="width:${cachePct}%"></div>
+                  <div class="seg-in" style="width:${inPct}%"></div>
                   <div class="seg-out" style="width:${outPct}%"></div>
                 </div>
-                <div class="step-breakdown">${esc(t)} · 输入 ${fmtCompact(inp)} · 缓存 ${fmtCompact(cache)} · 输出 ${fmtCompact(out)}</div>
+                <div class="step-breakdown">${esc(t)} · 缓存 ${fmtCompact(cache)} · 输入 ${fmtCompact(inp)} · 输出 ${fmtCompact(out)}</div>
               </div>
               <div class="step-total">${fmtCompact(ctx)}</div>
             </div>
