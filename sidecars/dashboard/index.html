@@ -811,7 +811,7 @@
         });
       }
 
-      function renderSteps(steps, stepCount) {
+      function renderSteps(steps, stepCount, contextLimit) {
         const count = Number.isFinite(stepCount) ? stepCount : steps.length;
         $('steps-title').textContent = `每步消耗明细 (共 ${count} 步)`;
         $('steps-toggle').setAttribute('aria-expanded', String(stepsExpanded));
@@ -824,7 +824,11 @@
           return;
         }
 
-        const maxCtx = Math.max(1, ...steps.map((s) => Number(s.context) || 0));
+        const scaleMax = Math.max(
+          1,
+          Number(contextLimit) || 1_000_000,
+          ...steps.map((s) => Number(s.context) || 0)
+        );
         const totalSteps = Math.max(count, steps.length);
         const rows = [...steps].reverse().map((s, revIdx) => {
           const seqNum = totalSteps - revIdx;
@@ -832,9 +836,9 @@
           const cache = Number(s.cache) || 0;
           const out = Number(s.output) || 0;
           const ctx = Number(s.context) || 0;
-          const inPct = ((inp / maxCtx) * 100).toFixed(2);
-          const cachePct = ((cache / maxCtx) * 100).toFixed(2);
-          const outPct = ((out / maxCtx) * 100).toFixed(2);
+          const inPct = ((inp / scaleMax) * 100).toFixed(2);
+          const cachePct = ((cache / scaleMax) * 100).toFixed(2);
+          const outPct = ((out / scaleMax) * 100).toFixed(2);
           const t = s.time
             ? new Date(s.time).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
             : '';
@@ -907,7 +911,7 @@
         $('cur-session-total').textContent = fmtCompact(totalNewIn + totalCache + totalOut);
         $('cur-session-sub').innerHTML = renderTokenBreakdown(totalNewIn, totalCache, totalOut);
 
-        renderSteps(steps, stepCount);
+        renderSteps(steps, stepCount, limit);
       }
 
       function niceMax(rawMax) {
